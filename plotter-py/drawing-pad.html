@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Robot Drawing Pad</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: cheerful, few words, big buttons a 5-year-old can hit
+   IDEA: a LEGO baseplate holding a sheet of paper, the robot's pen on top
+   PICTURE: the drawing paper itself, big, at the top
+   COLOUR and TYPE: LEGO yellow ground, brick red and blue buttons; Fredoka
+   LAYOUT: title, paper, chunky button row, grown-up settings tucked below */
+:root{color-scheme:light dark;--bg:light-dark(#ffd23f,#1d1a10);--ink:light-dark(#1f1a0a,#fff6d6);--paper:#fffdf6;--line:#1f3fbf;--red:#e3262f;--blue:#1f63d6;--green:#1e9e4a;--card:light-dark(#fff3b8,#2b2615);--stud:light-dark(#f2c21f,#2a2410)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Fredoka,"Comic Sans MS",system-ui,sans-serif;overflow-x:clip;
+background-image:radial-gradient(circle at 50% 45%,var(--stud) 0 11px,transparent 12px);background-size:40px 40px}
+button,select,input{font:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.wrap{max-width:1100px;margin:0 auto;padding:18px max(4vw,12px) 40px}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 4px;font-weight:700}
+.sub{margin:0 0 14px;font-size:20px}
+</style>
+<div class="wrap">
+<h1>Robot Drawing Pad</h1>
+<p class="sub">Draw a picture. The robot will draw it too!</p>
+
+<style>
+.board{background:var(--red);border-radius:22px;padding:14px;box-shadow:0 8px 0 #9e1219}
+.paperbox{position:relative;width:100%;margin:0 auto;background:var(--paper);border-radius:10px;overflow:hidden;
+background-image:linear-gradient(#e7eefc 1px,transparent 1px),linear-gradient(90deg,#e7eefc 1px,transparent 1px);background-size:24px 24px;touch-action:none}
+.paperbox canvas{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
+.hint{position:absolute;inset:0;display:grid;place-items:center;color:#9aa6c8;font-size:clamp(20px,4vw,32px);pointer-events:none;text-align:center;padding:20px}
+.ask{display:none;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#fff;color:#1f1a0a;border-radius:18px;padding:18px 22px;box-shadow:0 10px 30px #0004;text-align:center;font-size:22px;z-index:2}
+.ask.on{display:block}
+.ask .row{display:flex;gap:12px;justify-content:center;margin-top:12px}
+</style>
+<div class="board">
+  <div class="paperbox" id="paper">
+    <canvas id="cv" aria-label="Drawing paper"></canvas>
+    <div class="hint" id="hint">Draw here with your finger or mouse</div>
+    <div class="ask" id="ask">Throw away the whole picture?
+      <div class="row"><button class="btn red" id="yes">Yes</button><button class="btn blue" id="no">No</button></div>
+    </div>
+  </div>
+</div>
+
+<style>
+.tools{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:56px;padding:8px 18px;border:0;border-radius:14px;font-size:20px;font-weight:600;color:#fff;cursor:pointer;box-shadow:0 5px 0 #0005;transition:transform .08s}
+.btn:active{transform:translateY(4px);box-shadow:0 1px 0 #0005}
+.btn:focus-visible{outline:4px solid #000;outline-offset:3px}
+.btn svg{width:28px;height:28px;flex:none}
+.red{background:var(--red)}.blue{background:var(--blue)}.green{background:var(--green)}
+.gray{background:#6b6b6b}.white{background:#fff;color:#1f1a0a}
+.btn[aria-pressed=true]{outline:5px solid #fff;outline-offset:-5px;filter:brightness(1.1)}
+.big{font-size:24px;min-height:64px;padding:8px 24px}
+.spacer{flex:1 1 0}
+.shapes{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px;background:var(--card);border-radius:16px;padding:10px 14px}
+.shapes b{font-size:20px;margin-right:4px}
+.shp{width:60px;height:60px;justify-content:center;padding:0}
+.shp svg{width:36px;height:36px}
+.count{font-size:20px;margin-top:12px}
+.count strong{font-size:28px}
+.msg{min-height:28px;font-size:18px;margin-top:6px}
+@media(max-width:600px){.btn{font-size:18px;padding:8px 14px}.big{font-size:20px}.spacer{display:none}}
+</style>
+<div class="tools">
+  <button class="btn blue" id="tDraw" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 7l3 3"/></svg>Draw</button>
+  <button class="btn blue" id="tErase" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"><path d="M3 15l9-9 7 7-6 6H8z"/><path d="M8 19h12"/></svg>Eraser</button>
+  <button class="btn gray" id="undo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg>Oops</button>
+  <button class="btn gray" id="clear"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>Start over</button>
+  <span class="spacer"></span>
+  <button class="btn green big" id="play"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg>Watch robot</button>
+  <button class="btn red big" id="save"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Save my picture</button>
+  <button class="btn blue big" id="load"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V5M7 10l5-5 5 5M5 20h14"/></svg>Open a picture</button>
+  <input type="file" id="file" accept=".csv,text/csv,text/plain" hidden>
+</div>
+
+<div class="shapes">
+  <b>Stamps:</b>
+  <button class="btn white shp" data-s="circle" aria-label="Circle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="8"/></svg></button>
+  <button class="btn white shp" data-s="square" aria-label="Square"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="4" y="4" width="16" height="16"/></svg></button>
+  <button class="btn white shp" data-s="star" aria-label="Star"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8 6.6 19.7l1.1-6.1L3.2 9.4l6.1-.8z"/></svg></button>
+  <button class="btn white shp" data-s="heart" aria-label="Heart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"><path d="M12 20s-8-5-8-11a4 4 0 018-1 4 4 0 018 1c0 6-8 11-8 11z"/></svg></button>
+  <button class="btn white shp" data-s="house" aria-label="House"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9H4z"/><path d="M10 20v-5h4v5"/></svg></button>
+  <button class="btn white shp" data-s="smile" aria-label="Smiley face"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8 14a5 5 0 008 0M9 9v1M15 9v1"/></svg></button>
+</div>
+
+<p class="count">Dots: <strong id="dots">0</strong> &nbsp; Lines: <strong id="lines">0</strong></p>
+<p class="msg" id="msg" role="status"></p>
+
+<style>
+details{margin-top:18px;background:var(--card);border-radius:16px;padding:12px 16px;font-size:16px}
+summary{cursor:pointer;font-weight:600;font-size:18px;min-height:32px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:12px 0}
+label{display:flex;flex-direction:column;gap:4px}
+input[type=number],select{font-size:16px;padding:8px 10px;border-radius:10px;border:2px solid #0003;background:#fff;color:#1f1a0a;min-height:44px}
+label.ck{flex-direction:row;align-items:center;gap:10px}
+label.ck input{width:24px;height:24px}
+pre{background:#fff;color:#1f1a0a;border-radius:10px;padding:10px;max-height:200px;overflow:auto;font-size:13px}
+.note{font-size:15px;margin:6px 0}
+</style>
+<details>
+  <summary>For grown-ups: robot settings</summary>
+  <div class="grid">
+    <label>Paper width (mm)<input type="number" id="pw" min="20" max="1000" value="150"></label>
+    <label>Paper height (mm)<input type="number" id="ph" min="20" max="1000" value="100"></label>
+    <label>Space between dots (mm)<input type="number" id="gap" min="0.5" max="20" step="0.5" value="2"></label>
+    <label class="ck"><input type="checkbox" id="showDots">Show dots on the paper</label>
+  </div>
+  <p class="note">The CSV has three columns, <code>x,y,pen</code>. x and y go from 0 to 1 (fractions of the paper, 0,0 = top-left corner), so it works with any robot size: <code>plotter.py</code> turns them into motor degrees. <code>pen</code> says what the pen does while moving <i>to</i> that dot: <b>1</b> = down (drawing), <b>0</b> = up (travel). So the first dot of each line is 0. It is one continuous path: the jumps between lines are filled with 0 dots along the shortest straight path. The paper size here only sets the shape and the dot spacing.</p>
+  <p class="note"><b>Open a picture</b> loads a saved CSV back onto the paper so you can check it was saved right. Use the same paper shape it was saved with.</p>
+  <button class="btn blue" id="copy">Copy CSV</button>
+  <pre id="preview" aria-label="CSV preview"></pre>
+</details>
+</div>
+
+<script>
+{
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d'),paper=document.getElementById('paper');
+const $=id=>document.getElementById(id);
+let strokes=[],cur=null,mode='draw',playing=false,stampN=0;
+const S={w:150,h:100,gap:2,origin:'tl',dots:false};
+
+// remember drawing + settings
+try{const d=JSON.parse(localStorage.getItem('robotpad')||'null');if(d){strokes=d.strokes||[];Object.assign(S,d.S||{})}}catch(e){}
+$('pw').value=S.w;$('ph').value=S.h;$('gap').value=S.gap;$('showDots').checked=S.dots;
+const store=()=>{try{localStorage.setItem('robotpad',JSON.stringify({strokes,S}))}catch(e){}};
+
+function fit(){
+  paper.style.aspectRatio=S.w+' / '+S.h;
+  const maxH=Math.max(260,window.innerHeight*0.62);
+  paper.style.maxWidth=Math.round(maxH*S.w/S.h)+'px';
+}
+function size(){
+  const r=paper.getBoundingClientRect(),d=window.devicePixelRatio||1;
+  cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d);
+  ctx.setTransform(d,0,0,d,0,0);draw();
+}
+const ro=new ResizeObserver(size);ro.observe(paper);
+
+// even dots along each line, in mm
+function resample(st){
+  const pts=st.map(p=>[p[0]*S.w,p[1]*S.h]);
+  if(pts.length<2)return pts.slice();
+  const out=[pts[0]];let need=S.gap,prev=pts[0];
+  for(let i=1;i<pts.length;i++){
+    let a=prev,b=pts[i],seg=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    while(seg>=need){
+      const t=need/seg,n=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+      out.push(n);a=n;seg=Math.hypot(b[0]-a[0],b[1]-a[1]);need=S.gap;
+    }
+    need-=seg;prev=b;
+  }
+  const last=pts[pts.length-1],l=out[out.length-1];
+  if(Math.hypot(last[0]-l[0],last[1]-l[1])>S.gap*0.3)out.push(last);
+  return out;
+}
+const allDots=()=>strokes.map(resample);
+
+function draw(upto){
+  const W=cv.clientWidth,H=cv.clientHeight;ctx.clearRect(0,0,W,H);
+  ctx.lineCap='round';ctx.lineJoin='round';
+  const list=cur?strokes.concat([cur]):strokes;
+  ctx.lineWidth=Math.max(3,W/180);ctx.strokeStyle=upto?'#cfd6ea':'#1f3fbf';
+  for(const st of list){ctx.beginPath();st.forEach((p,i)=>i?ctx.lineTo(p[0]*W,p[1]*H):ctx.moveTo(p[0]*W,p[1]*H));
+    if(st.length===1)ctx.lineTo(st[0][0]*W+0.1,st[0][1]*H);ctx.stroke()}
+  if(S.dots&&!upto){const r=Math.max(2,W/260);
+    ctx.fillStyle='#e3262f';
+    const pp=robotPath();
+    pp.forEach((p,i)=>{if(!p[2]&&!(pp[i+1]&&pp[i+1][2]))return; // drawn dots and line starts only
+      ctx.beginPath();ctx.arc(p[0]/S.w*W,p[1]/S.h*H,r,0,7);ctx.fill()})}
+  $('hint').style.display=list.length?'none':'grid';
+}
+
+function stats(){
+  const d=allDots();$('dots').textContent=d.reduce((a,b)=>a+b.length,0);$('lines').textContent=strokes.length;
+  $('preview').textContent=csv().split('\n').slice(0,40).join('\n')+(d.flat().length>39?'\n...':'');
+}
+// Just after "Open a picture", exact = the file's own dots, so Save and the dots on the
+// paper match the file exactly. Any change to the picture goes back to computing them.
+let exact=null;
+const robotPath=()=>exact?exact.map(([x,y,p])=>[x*S.w,y*S.h,p]):path();
+function changed(){exact=null;store();stats();draw()}
+
+// drawing
+const pos=e=>{const r=cv.getBoundingClientRect();return[Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)),Math.min(1,Math.max(0,(e.clientY-r.top)/r.height))]};
+function eraseAt(p){
+  const W=cv.clientWidth,H=cv.clientHeight,lim=18;
+  const n=strokes.length;
+  strokes=strokes.filter(st=>!st.some(q=>Math.hypot((q[0]-p[0])*W,(q[1]-p[1])*H)<lim));
+  if(strokes.length!==n){undoStack.push('erase');changed()}
+}
+let undoStack=[],erased=null;
+cv.addEventListener('pointerdown',e=>{
+  if(playing)return;cv.setPointerCapture(e.pointerId);const p=pos(e);
+  if(mode==='erase'){erased=strokes.slice();eraseAt(p);return}
+  cur=[p];draw();
+});
+cv.addEventListener('pointermove',e=>{
+  if(playing||!e.buttons&&e.pointerType==='mouse')return;
+  const p=pos(e);
+  if(mode==='erase'){if(erased)eraseAt(p);return}
+  if(!cur)return;const l=cur[cur.length-1],W=cv.clientWidth,H=cv.clientHeight;
+  if(Math.hypot((p[0]-l[0])*W,(p[1]-l[1])*H)>2){cur.push(p);draw()}
+});
+const end=()=>{
+  if(mode==='erase'){if(erased&&erased.length!==strokes.length)history.push(erased);erased=null;undoStack=[];return}
+  if(cur){history.push(strokes.slice());strokes.push(cur);cur=null;changed()}
+};
+cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
+const history=[];
+
+function setMode(m){mode=m;$('tDraw').setAttribute('aria-pressed',m==='draw');$('tErase').setAttribute('aria-pressed',m==='erase')}
+$('tDraw').onclick=()=>setMode('draw');$('tErase').onclick=()=>setMode('erase');
+$('undo').onclick=()=>{if(playing)return;if(history.length){strokes=history.pop();changed();say('Oops fixed!')}else say('Nothing to fix yet.')};
+$('clear').onclick=()=>{if(!playing&&strokes.length)$('ask').classList.add('on')};
+$('no').onclick=()=>$('ask').classList.remove('on');
+$('yes').onclick=()=>{history.push(strokes.slice());strokes=[];$('ask').classList.remove('on');changed();say('Clean paper! Draw something new.')};
+
+// stamps
+const shape={
+  circle:()=>Array.from({length:61},(_,i)=>{const a=i/60*Math.PI*2;return[Math.cos(a),Math.sin(a)]}),
+  square:()=>[[-1,-1],[1,-1],[1,1],[-1,1],[-1,-1]],
+  star:()=>Array.from({length:11},(_,i)=>{const a=-Math.PI/2+i*Math.PI/5,r=i%2?0.42:1;return[Math.cos(a)*r,Math.sin(a)*r]}),
+  heart:()=>Array.from({length:81},(_,i)=>{const t=i/80*Math.PI*2;return[16*Math.sin(t)**3/17,-(13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t))/17]}),
+  house:()=>[[-0.8,1],[-0.8,-0.1],[0,-0.9],[0.8,-0.1],[0.8,1],[-0.8,1]],
+};
+function stamp(k){
+  if(playing)return;history.push(strokes.slice());
+  const off=[[0,0],[-.25,-.2],[.25,.2],[.25,-.2],[-.25,.2]][stampN++%5];
+  const r=0.22*Math.min(S.w,S.h);
+  const put=pts=>pts.map(([x,y])=>[Math.min(1,Math.max(0,.5+off[0]+x*r/S.w)),Math.min(1,Math.max(0,.5+off[1]+y*r/S.h))]);
+  if(k==='smile'){
+    const face=Array.from({length:61},(_,i)=>{const a=i/60*Math.PI*2;return[Math.cos(a),Math.sin(a)]});
+    const mouth=Array.from({length:21},(_,i)=>{const a=Math.PI*(0.15+0.7*i/20);return[Math.cos(a)*0.55,Math.sin(a)*0.55]});
+    strokes.push(put(face),put([[-0.35,-0.35],[-0.35,-0.2]]),put([[0.35,-0.35],[0.35,-0.2]]),put(mouth));
+  }else if(k==='house'){strokes.push(put(shape.house()),put([[-0.2,1],[-0.2,0.4],[0.2,0.4],[0.2,1]]))}
+  else strokes.push(put(shape[k]()));
+  changed();say('Stamp!');
+}
+document.querySelectorAll('.shp').forEach(b=>b.onclick=()=>stamp(b.dataset.s));
+
+// robot preview
+$('play').onclick=()=>{
+  if(playing){playing=false;return}
+  const d=allDots();const total=d.reduce((a,b)=>a+b.length,0);
+  if(!total){say('Draw something first!');return}
+  playing=true;$('play').lastChild.textContent='Stop';
+  const W=cv.clientWidth,H=cv.clientHeight,fast=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let li=0,di=0;const per=Math.max(1,Math.ceil(total/400));
+  const step=()=>{
+    if(!playing){$('play').lastChild.textContent='Watch robot';draw();return}
+    for(let k=0;k<(fast?total:per);k++){di++;if(di>=d[li].length){li++;di=0;if(li>=d.length)break}}
+    draw(true);
+    ctx.strokeStyle='#e3262f';ctx.lineWidth=Math.max(3,W/180);
+    let pen=null;
+    for(let i=0;i<=Math.min(li,d.length-1);i++){
+      const pts=d[i],n=i<li?pts.length:di+1;ctx.beginPath();
+      for(let j=0;j<n&&j<pts.length;j++){const x=pts[j][0]/S.w*W,y=pts[j][1]/S.h*H;j?ctx.lineTo(x,y):ctx.moveTo(x,y);pen=[x,y]}
+      ctx.stroke();
+    }
+    if(pen){ctx.fillStyle='#1e9e4a';ctx.beginPath();ctx.arc(pen[0],pen[1],Math.max(8,W/60),0,7);ctx.fill()}
+    if(li>=d.length){playing=false;$('play').lastChild.textContent='Watch robot';say('The robot is done. Great job!');setTimeout(draw,1200);return}
+    requestAnimationFrame(step);
+  };
+  say('The robot is drawing...');step();
+};
+
+// CSV: x,y,pen with x and y from 0 to 1 (fractions of the paper, 0,0 = top-left).
+// pen = what the pen does while moving TO this dot: 1 = down (drawing), 0 = up (travel).
+// So the first dot of every line is 0, the rest are 1. (Same as plotter.py and the XY Plotter page.)
+function csv(){
+  const rows=['x,y,pen'];
+  const f=v=>String(Math.round(v*10000)/10000);
+  for(const p of robotPath())rows.push(f(p[0]/S.w)+','+f(p[1]/S.h)+','+p[2]);
+  return rows.join('\n');
+}
+// one continuous path in mm: travel dots (pen 0) along each jump, then the line's dots
+function path(){
+  const out=[];
+  allDots().forEach(pts=>{
+    if(!pts.length)return;
+    const a=out[out.length-1],b=pts[0];
+    if(a){const L=Math.hypot(b[0]-a[0],b[1]-a[1]);
+      for(let k=1;k*S.gap<L-S.gap*0.3;k++){const t=k*S.gap/L;out.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,0])}}
+    out.push([b[0],b[1],0]);                       // travel to where the line starts (pen up)
+    if(pts.length===1)out.push([b[0],b[1],1]);     // a single tap = a dot
+    for(let i=1;i<pts.length;i++)out.push([pts[i][0],pts[i][1],1]);
+  });
+  return out;
+}
+function readCsv(text){
+  const rows=[];
+  for(const raw of text.split(/\r?\n/)){
+    const [a,b,c]=raw.trim().split(/[,;\t ]+/).map(Number);
+    if(isFinite(a)&&isFinite(b))rows.push([a,b,c===0?0:1]);
+    else if(!raw.trim())rows.push(null);           // empty row = pen up (very old files)
+  }
+  const mm=rows.some(r=>r&&(r[0]>1||r[1]>1));      // files from the older mm version
+  const out=[];let st=null,outside=false;
+  rows.forEach((r,i)=>{
+    if(!r||!r[2]){if(st)out.push(st);st=null;return}
+    if(!st){st=[];const prev=rows[i-1];if(!mm&&prev)st.push([prev[0],prev[1]])}  // line starts at the travel dot
+    st.push([r[0],r[1]]);
+  });
+  if(st)out.push(st);
+  const fix=([x,y])=>{if(mm){x/=S.w;y/=S.h}if(x<0||x>1||y<0||y>1)outside=true;
+    return[Math.min(1,Math.max(0,x)),Math.min(1,Math.max(0,y))]};
+  const pts=mm?null:rows.filter(Boolean).map(([x,y,p])=>[...fix([x,y]),p]);
+  return {out:out.map(st=>st.map(fix)),outside,pts};
+}
+$('load').onclick=()=>{if(!playing)$('file').click()};
+$('file').onchange=async()=>{
+  const f=$('file').files[0];$('file').value='';if(!f)return;
+  try{
+    const {out,outside,pts}=readCsv(await f.text());
+    if(!out.length){say('That file has no dots in it.');return}
+    history.push(strokes.slice());strokes=out;S.dots=true;$('showDots').checked=true;changed();
+    exact=pts;stats();draw();
+    say('Opened! Here is your picture.'+(outside?' (Some dots were off the paper. Check the paper size.)':''));
+  }catch(e){say('Could not open that file.')}
+};
+const say=t=>{$('msg').textContent=t};
+let dl=null;
+(async()=>{try{dl=window.claude&&await window.claude.use('downloads')}catch(e){dl=null}})();
+$('save').onclick=async()=>{
+  if(!strokes.length){say('Draw something first!');return}
+  const name='robot-drawing-'+new Date().toLocaleDateString('en-CA')+'.csv',text=csv();
+  if(dl){try{await dl.save({filename:name,data:text});say('Saved! Your picture is in '+name);return}catch(e){say('Not saved. Try again, or ask a grown-up to use Copy CSV.');return}}
+  try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'}));a.download=name;document.body.appendChild(a);a.click();a.remove();say('Saved! Your picture is in '+name)}
+  catch(e){say('Ask a grown-up to use Copy CSV below.')}
+};
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(csv());say('CSV copied.')}catch(e){say('Could not copy. Select the text below instead.')}};
+
+// settings
+const num=(id,lo,hi,def)=>{const v=parseFloat($(id).value);return isFinite(v)?Math.min(hi,Math.max(lo,v)):def};
+['pw','ph','gap','showDots'].forEach(id=>$(id).addEventListener('change',()=>{
+  S.w=num('pw',20,1000,150);S.h=num('ph',20,1000,100);S.gap=num('gap',0.5,20,2);S.dots=$('showDots').checked;
+  fit();changed();
+}));
+window.addEventListener('resize',fit);
+fit();stats();
+}
+</script>
+</body>
+</html>

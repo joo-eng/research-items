@@ -1,0 +1,9 @@
+{
+  "x_left": 0,
+  "x_right": 1200,
+  "y_top": 5,
+  "y_bottom": 1000,
+  "pen_up": 1,
+  "pen_down": 33,
+  "home_mode": "auto"
+}
